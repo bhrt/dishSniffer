@@ -2,10 +2,16 @@
 line-length = 100
 target-version = "py311"
 src = ["homeassistant/pyscript", "components/dish_sniffer"]
+builtins = [
+    "mqtt_trigger",
+    "pyscript_compile",
+    "service",
+    "state",
+    "state_trigger",
+    "task",
+    "time_trigger",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["E501"]
-
-[tool.ruff.lint.per-file-ignores]
-"homeassistant/pyscript/*.py" = ["F821", "I001"]
