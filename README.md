@@ -208,18 +208,38 @@ off after removing the Torx T15 screws on the inside of the door (check the serv
 
 ## Firmware
 
+### ESPHome Read-Only MVP (recommended)
+
+A board-agnostic **ESPHome** external component (`components/dish_sniffer/`) provides a read-only passive sniffer
+that decodes the Midea E1 bus and exposes entities directly to Home Assistant over the native API (no MQTT broker required):
+
+- [components/dish_sniffer/](components/dish_sniffer/) — C++ parser and ESPHome component (`sensor`, `binary_sensor`, `text_sensor`).
+- [esphome/dish-sniffer-example.yaml](esphome/dish-sniffer-example.yaml) — example configuration with encrypted `api:` (Noise protocol) and password-protected `ota:`.
+- [esphome/secrets.example.yaml](esphome/secrets.example.yaml) — template for Wi-Fi credentials, `api_encryption_key`, and `ota_password`.
+
+Copy `esphome/secrets.example.yaml` to `esphome/secrets.yaml` (ignored by `.gitignore`), fill in your credentials, and validate/compile with ESPHome:
+
+```sh
+cp esphome/secrets.example.yaml esphome/secrets.yaml
+esphome config esphome/dish-sniffer-example.yaml
+```
+
+For board-agnostic wiring across ESP32 variants (including 5 V ↔ 3.3 V protection without resistive dividers to ground), see [docs/HARDWARE.md](docs/HARDWARE.md).
+
+### Legacy Arduino (`dishSniffer/dishSniffer.ino`)
+
 Arduino, ESP32 core **2.0.17** (M5Atom does not build on 3.x), libraries **M5Atom**, **FastLED 3.6.0**, **PubSubClient**.
 
 ```sh
-cp dishSniffer/secrets.example.h dishSniffer/secrets.h     # Wi-Fi, MQTT user/password, broker address
+cp dishSniffer/secrets.example.h dishSniffer/secrets.h     # Wi-Fi, MQTT user/password, broker address, OTA_PASSWORD
 arduino-cli compile --fqbn esp32:esp32:m5stack-atom dishSniffer --output-dir build
 arduino-cli upload  --fqbn esp32:esp32:m5stack-atom -p /dev/ttyACM0 dishSniffer   # first time, via USB
 ```
 
 Later updates go over the air (hostname `dishsniffer`, port 3232):
-`python3 ~/.arduino15/packages/esp32/hardware/esp32/2.0.17/tools/espota.py -i <atom-ip> -p 3232 -f build/dishSniffer.ino.bin`
+`python3 ~/.arduino15/packages/esp32/hardware/esp32/2.0.17/tools/espota.py -i <atom-ip> -p 3232 -a <ota-password> -f build/dishSniffer.ino.bin`
 
-OTA has no password: keep the Atom on a trusted network.
+Set `OTA_PASSWORD` in `dishSniffer/secrets.h` (both `secrets.h` and `secrets.yaml` are excluded via `.gitignore`). Keep the Atom on a trusted network.
 
 ## Home Assistant
 
