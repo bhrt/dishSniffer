@@ -6,3 +6,6 @@ src = ["homeassistant/pyscript", "components/dish_sniffer"]
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"homeassistant/pyscript/*.py" = ["F821", "I001"]
