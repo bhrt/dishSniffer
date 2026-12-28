@@ -1,6 +1,16 @@
 # credenziali e note private: mai su git
 secrets.h
+dishSniffer/secrets.h
+**/secrets.yaml
 NOTE-PRIVATE.md
+
+# build & tooling artifacts
+.esphome/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.o
+*.out
 build/
 *.bin
 *.elf

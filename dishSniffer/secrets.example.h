@@ -4,3 +4,4 @@
 #define AIO_USERNAME      "mqtt-user"          // MQTT user (e.g. a Home Assistant user for the Mosquitto add-on)
 #define AIO_KEY           "mqtt-password"
 #define AIO_SERVER        "192.168.1.10"       // MQTT broker address (your Home Assistant)
+#define OTA_PASSWORD      "your-ota-password"  // Optional: comment out to disable OTA password protection

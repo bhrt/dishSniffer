@@ -233,7 +233,11 @@ void finisciRapporto()
     if (i + 2 + len > lunRapporto) break;
     unsigned long val = 0; for (uint8_t k = 0; k < len && k < 4; k++) val = (val << 8) | rapporto[i + 2 + k];
     if (tag == 0x93) energia = val; else if (tag == 0x86) t86 = val; else if (tag == 0x87) t87 = val; else if (tag == 0x88) t88 = val; else if (tag == 0x80) lavaggi = val;
-    m += snprintf(campi + m, sizeof(campi) - m, "%s%02X=%lu", m ? " " : "", tag, val);
+    if (m >= (int)sizeof(campi) - 1) break;
+    int remaining = (int)sizeof(campi) - m;
+    int written = snprintf(campi + m, remaining, "%s%02X=%lu", m ? " " : "", tag, val);
+    if (written < 0 || written >= remaining) { m = (int)sizeof(campi) - 1; break; }
+    m += written;
     i += 2 + len;
   }
   char j[560];
@@ -546,22 +550,44 @@ void callback(char *topic, byte *payload, unsigned int len)
   for (unsigned int i = 0; i < len; i++) p += (char)payload[i];
   p.trim();
   if (t == cap_cmd) { capturing = (p == "ON" || p == "1"); client.publish(cap_state, capturing ? "ON" : "OFF", true); }
-  else if (t == baud_cmd) { uint32_t b = p.toInt(); if (b >= 1200 && b <= 115200) { baudRate = b; startUART(); client.publish(baud_state, String(baudRate).c_str(), true); } }
+  else if (t == baud_cmd)
+  {
+    char *endptr = NULL;
+    long b = strtol(p.c_str(), &endptr, 10);
+    if (endptr != p.c_str() && *endptr == '\0' && b >= 1200 && b <= 115200)
+    {
+      baudRate = (uint32_t)b;
+      startUART();
+      client.publish(baud_state, String(baudRate).c_str(), true);
+    }
+  }
   else if (t == tx_cmd)
   {
+    auto parseHexByte = [](const char *s, uint8_t &out) -> bool {
+      if (!s || !s[0]) return false;
+      char *endptr = NULL;
+      long val = strtol(s, &endptr, 16);
+      if (endptr == s || (*endptr != '\0' && *endptr != ' ') || val < 0 || val > 255) return false;
+      out = (uint8_t)val;
+      return true;
+    };
     auto cmd = [&](const char *n, uint8_t a, uint8_t b, uint8_t c3 = 0) { cmdCorpo[0] = a; cmdCorpo[1] = b; cmdCorpo[2] = c3; snprintf(cmdNome, sizeof(cmdNome), "%s", n); txRichiesta = 'c'; };
     if (p == "sonda") txRichiesta = 's'; else if (p == "stato") { cmdNome[0] = 0; txRichiesta = 'q'; }
     else if (p == "avvia") cmd("avvia", 0x02, 0x01); else if (p == "annulla") cmd("annulla", 0x02, 0x05);
     else if (p == "pausa") cmd("pausa", 0x02, 0x02); else if (p == "riprendi") cmd("riprendi", 0x02, 0x03);
-    else if (p.startsWith("programma ")) cmd("programma", 0x03, (uint8_t)strtol(p.c_str() + 10, NULL, 16));
-    else if (p.startsWith("cestelli ")) cmd("cestelli", 0x05, (uint8_t)strtol(p.c_str() + 9, NULL, 16));
+    else if (p.startsWith("programma ")) { uint8_t v = 0; if (parseHexByte(p.c_str() + 10, v)) cmd("programma", 0x03, v); }
+    else if (p.startsWith("cestelli ")) { uint8_t v = 0; if (parseHexByte(p.c_str() + 9, v)) cmd("cestelli", 0x05, v); }
     // 2.5 (19/11/2026): apertura automatica della porta in asciugatura, dall'app SmartThings: corpo 01 02 00 = attiva,
     // 01 02 01 = disattiva (stato byte 22: 04 attiva, 06 disattiva = bit 1)
     else if (p == "rilascio ON") cmd("apertura automatica", 0x01, 0x02, 0x00);
     else if (p == "rilascio OFF") cmd("apertura automatica", 0x01, 0x02, 0x01);
     else if (p.startsWith("grezzo ") && p.length() >= 12)          // 2.3: «grezzo XX YY [ZZ]» per le prove (corpo XX YY ZZ 00 00 00)
-      cmd("grezzo", (uint8_t)strtol(p.substring(7, 9).c_str(), NULL, 16), (uint8_t)strtol(p.substring(10, 12).c_str(), NULL, 16),
-          p.length() >= 15 ? (uint8_t)strtol(p.substring(13, 15).c_str(), NULL, 16) : 0);
+    {
+      uint8_t b0 = 0, b1 = 0, b2 = 0;
+      bool ok = parseHexByte(p.substring(7, 9).c_str(), b0) && parseHexByte(p.substring(10, 12).c_str(), b1);
+      if (ok && p.length() >= 15) ok = parseHexByte(p.substring(13, 15).c_str(), b2);
+      if (ok) cmd("grezzo", b0, b1, b2);
+    }
     txChiesta = millis();
   }
   else if (t == inv_cmd) { invert = (p == "1" || p == "ON"); startUART(); client.publish(inv_state, invert ? "1" : "0", true); }
@@ -636,6 +662,9 @@ void setup()
   WiFi.begin(NET_SSID, NET_PSW);
   while (WiFi.status() != WL_CONNECTED) delay(400);
   ArduinoOTA.setHostname(OTA_HOSTNAME);
+#ifdef OTA_PASSWORD
+  ArduinoOTA.setPassword(OTA_PASSWORD);
+#endif
   ArduinoOTA.begin();
   client.setServer(AIO_SERVER, AIO_SERVERPORT);
   client.setCallback(callback);
